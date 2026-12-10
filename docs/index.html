@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>codex-delegate — Claude Directs, Local Codex CLI Builds</title>
+  <meta name="description" content="A Claude Code skill and delegation workflow: Claude handles architecture, task briefs, and review while local Codex CLI handles heavy edits and test loops." />
+  
+  <style>
+    :root {
+      --bg: #080a0f;
+      --bg-elev: #10141f;
+      --bg-card: rgba(18, 22, 34, 0.82);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --fg: #f3f5fa;
+      --fg-muted: #9aa3b8;
+      --fg-dim: #6e778e;
+      --accent-a: #d29922;
+      --accent-b: #f0c351;
+      --accent-glow: rgba(210, 153, 34, 0.22);
+      --radius: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--fg); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(880px 480px at 50% -90px, var(--accent-glow), transparent 65%),
+        radial-gradient(520px 360px at 88% 18%, rgba(255,255,255,0.03), transparent 70%),
+        var(--bg);
+      line-height: 1.6;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, pre { font-family: var(--font-mono); }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+    header.nav {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      background: rgba(8, 10, 15, 0.74);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner { height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 15px; letter-spacing: -0.01em; }
+    .nav-right { display: flex; align-items: center; gap: 16px; font-size: 13.5px; color: var(--fg-muted); }
+    .nav-right a:hover { color: var(--fg); }
+    .lang-btn {
+      border: 1px solid var(--border-strong); background: rgba(255,255,255,0.04); color: var(--fg);
+      border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .lang-btn:hover { border-color: var(--accent-b); }
+
+    .hero { padding: 72px 0 44px; text-align: center; }
+    .hero-icon { display: inline-flex; margin-bottom: 20px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      color: var(--accent-b); background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border-strong); margin-bottom: 18px;
+      font-family: var(--font-mono);
+    }
+    h1 {
+      font-size: clamp(32px, 5vw, 52px); font-weight: 750; letter-spacing: -0.03em; line-height: 1.1;
+      max-width: 780px; margin: 0 auto 16px;
+    }
+    .sub { font-size: 17px; color: var(--fg-muted); max-width: 680px; margin: 0 auto 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; border: 1px solid var(--border-strong); cursor: pointer; transition: 0.16s ease;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--accent-a), var(--accent-b)); color: #07090e; border-color: transparent; }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-ghost { background: rgba(255,255,255,0.04); color: var(--fg); }
+    .btn-ghost:hover { border-color: var(--accent-b); background: rgba(255,255,255,0.07); }
+
+    section { padding: 36px 0; }
+    .sec-title { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .sec-desc { color: var(--fg-muted); font-size: 14.5px; margin-bottom: 20px; }
+
+    .panel {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.32);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; transition: border-color 0.15s ease;
+    }
+    .card:hover { border-color: var(--border-strong); }
+    .card-kicker { font-family: var(--font-mono); font-size: 11px; color: var(--accent-b); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .card h3 { font-size: 16px; font-weight: 650; margin-bottom: 6px; }
+    .card p { font-size: 13.5px; color: var(--fg-muted); }
+
+    .code-wrap { position: relative; background: #07090f; border: 1px solid var(--border-strong); border-radius: 12px; padding: 16px 18px; overflow-x: auto; }
+    .code-wrap pre { font-size: 13px; line-height: 1.55; color: #dbe2f4; }
+    .copy-btn {
+      position: absolute; top: 10px; right: 10px;
+      border: 1px solid var(--border-strong); background: rgba(255,255,255,0.06); color: var(--fg);
+      border-radius: 8px; padding: 5px 10px; font-size: 12px; font-family: var(--font-mono); cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent-b); }
+
+    .cadence-box svg { width: 100%; height: auto; display: block; }
+    .cadence-meta { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 13px; color: var(--fg-muted); font-family: var(--font-mono); }
+
+    footer {
+      border-top: 1px solid var(--border); margin-top: 40px; padding: 28px 0 44px;
+      color: var(--fg-dim); font-size: 13px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    }
+    footer a:hover { color: var(--fg); }
+    @media (max-width: 640px) { .nav-links { display: none; } .hero { padding: 48px 0 28px; } }
+    
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    .step-btn { padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255,255,255,0.02); color: var(--fg-muted); font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; }
+    .step-btn.active { border-color: var(--accent-b); color: var(--fg); background: rgba(210,153,34,0.14); }
+    .step-detail { background: #07090f; border: 1px solid var(--border-strong); border-radius: 12px; padding: 18px; font-size: 14px; color: var(--fg-muted); }
+    .step-detail code { color: var(--accent-b); }
+    @media (max-width: 760px) { .steps { grid-template-columns: repeat(2, 1fr); } }
+  
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <svg width="24" height="24" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#38250a" stroke="#f0c351" stroke-width="3"/><circle cx="20" cy="24" r="7" fill="#5c3d0c" stroke="#f0c351" stroke-width="3"/><circle cx="44" cy="40" r="7" fill="#5c3d0c" stroke="#e3b341" stroke-width="3"/><path d="M28 24 H40 Q44 24 44 28 V32" fill="none" stroke="#f0c351" stroke-width="3.5" stroke-linecap="round"/></svg>
+        <span>codex-delegate</span>
+      </a>
+      <div class="nav-right">
+        <a class="nav-links" href="#demo" data-en="Interactive" data-zh="交互演示">Interactive</a>
+        <a class="nav-links" href="#features" data-en="Features" data-zh="核心特性">Features</a>
+        <a class="nav-links" href="#install" data-en="Quick Start" data-zh="快速开始">Quick Start</a>
+        <a class="nav-links" href="#cadence" data-en="Cadence" data-zh="更新节奏">Cadence</a>
+        <a href="https://github.com/LeiZiKang/codex-delegate" target="_blank" rel="noopener">GitHub ↗</a>
+        <button id="langToggle" class="lang-btn" type="button">中文</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="pill" data-en="Open Source · Claude Code Skill + Codex CLI" data-zh="开源项目 · Claude Code Skill + 本地 Codex CLI">Open Source · Claude Code Skill + Codex CLI</div>
+      <h1 data-en="Claude directs. Local Codex CLI builds." data-zh="Claude 负责架构与把关，本地 Codex CLI 负责重度编码。">Claude directs. Local Codex CLI builds.</h1>
+      <p class="sub" data-en="Split coding sessions along the token-cost curve: keep architecture, briefs, and final review on Claude while delegating refactors and build/test loops to your local Codex CLI sandbox." data-zh="按 Token 成本合理分工：让 Claude 专注规划、拆解 Brief 与验收提交，把大范围重构与编译测试循环交给本机 Codex CLI 沙箱执行。">Split coding sessions along the token-cost curve: keep architecture, briefs, and final review on Claude while delegating refactors and build/test loops to your local Codex CLI sandbox.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#install" data-en="Quick Start" data-zh="快速安装">Quick Start</a>
+        <a class="btn btn-ghost" href="https://github.com/LeiZiKang/codex-delegate" target="_blank" rel="noopener" data-en="View on GitHub ↗" data-zh="前往 GitHub 仓库 ↗">View on GitHub ↗</a>
+        <a class="btn btn-ghost" href="https://leizikang.github.io/portfolio/" target="_blank" rel="noopener" data-en="More by Levi ↗" data-zh="Levi 的更多作品 ↗">More by Levi ↗</a>
+      </div>
+    </section>
+
+    <section id="demo">
+      
+    <div class="panel">
+      <h2 class="sec-title" style="font-size:19px" data-en="Interactive Delegation Loop" data-zh="交互式协作闭环演示">Interactive Delegation Loop</h2>
+      <p class="sec-desc" style="margin-bottom:14px" data-en="Click each stage to inspect the handoff contract between Claude Code and local Codex CLI." data-zh="点击四个阶段，查看 Claude Code 与本地 Codex CLI 之间的职责边界与交接契约。">Click each stage to inspect the handoff contract between Claude Code and local Codex CLI.</p>
+      <div class="steps" id="cdSteps">
+        <button class="step-btn active" data-step="0" data-en="1. Preflight Check" data-zh="1. 环境预检">1. Preflight Check</button>
+        <button class="step-btn" data-step="1" data-en="2. Precision Brief" data-zh="2. 精准任务 Brief">2. Precision Brief</button>
+        <button class="step-btn" data-step="2" data-en="3. Sandboxed Build" data-zh="3. 后台沙箱编码">3. Sandboxed Build</button>
+        <button class="step-btn" data-step="3" data-en="4. Verify &amp; Commit" data-zh="4. 验收并提交">4. Verify &amp; Commit</button>
+      </div>
+      <div class="step-detail" id="cdDetail"></div>
+    </div>
+  
+    </section>
+
+    <section id="features">
+      <h2 class="sec-title" data-en="Why &amp; What's Inside" data-zh="核心设计与特性">Why &amp; What's Inside</h2>
+      <div class="grid">
+        <article class="card">
+          <div class="card-kicker">Quota Discipline</div>
+          <h3 data-en="Save Claude usage on heavy refactors" data-zh="大重构省下大量 Claude 额度">Save Claude usage on heavy refactors</h3>
+          <p data-en="High-judgment planning stays on Claude; repetitive file edits and test-fix loops run on your local Codex CLI quota." data-zh="架构判断留在 Claude，高耗 Token 的多文件修改与测试循环交给本地 Codex CLI。">High-judgment planning stays on Claude; repetitive file edits and test-fix loops run on your local Codex CLI quota.</p>
+        </article>
+        <article class="card">
+          <div class="card-kicker">Zero Polling</div>
+          <h3 data-en="Background task + stall watchdog" data-zh="后台唤醒 + 卡死看门狗">Background task + stall watchdog</h3>
+          <p data-en="Closes stdin cleanly (< /dev/null) so codex exec never hangs on idle pipes, with automatic timeout protection (exit 124)." data-zh="正确关闭 stdin 防止管道无限挂起，内置超时看门狗避免后台任务空转。">Closes stdin cleanly (< /dev/null) so codex exec never hangs on idle pipes, with automatic timeout protection (exit 124).</p>
+        </article>
+        <article class="card">
+          <div class="card-kicker">Parallel Ready</div>
+          <h3 data-en="Disjoint parallel workers" data-zh="支持多路并行分治">Disjoint parallel workers</h3>
+          <p data-en="Launch independent Codex runs on disjoint file sets with isolated build dirs and clean ≤ 25-line reports." data-zh="可针对互不重叠的文件模块并行拉起多个 Codex 任务，各自回报简明结论。">Launch independent Codex runs on disjoint file sets with isolated build dirs and clean ≤ 25-line reports.</p>
+        </article>
+        <article class="card">
+          <div class="card-kicker">Battle-Tested</div>
+          <h3 data-en="macOS & SwiftPM pitfalls baked in" data-zh="内置 macOS / SwiftPM 踩坑经验">macOS & SwiftPM pitfalls baked in</h3>
+          <p data-en="Includes sandbox guidance for SwiftPM module caches, Xcode MCP / Preview self-checks, and stray report cleanup." data-zh="内置 SwiftPM 沙箱缓存、Xcode Preview 自检循环与仓库脏文件核查清单。">Includes sandbox guidance for SwiftPM module caches, Xcode MCP / Preview self-checks, and stray report cleanup.</p>
+        </article>
+      </div>
+    </section>
+
+    
+
+    <section id="install">
+      <h2 class="sec-title" data-en="Quick Start" data-zh="快速开始">Quick Start</h2>
+      <p class="sec-desc" data-en="Requires Claude Code + logged-in local Codex CLI (npm i -g @openai/codex && codex login)." data-zh="需要 Claude Code 与已登录的本地 Codex CLI（npm i -g @openai/codex && codex login）。">Requires Claude Code + logged-in local Codex CLI (npm i -g @openai/codex && codex login).</p>
+      <div class="code-wrap">
+        <button class="copy-btn" type="button" data-copy>Copy</button>
+        <pre><code># Recommended: install inside Claude Code as a plugin
+/plugin marketplace add LeiZiKang/codex-delegate
+/plugin install codex-delegate@codex-delegate
+
+# Or copy the standalone skill folder
+git clone https://github.com/LeiZiKang/codex-delegate
+cp -R codex-delegate/skills/codex-delegate ~/.claude/skills/</code></pre>
+      </div>
+    </section>
+
+    <section id="safety">
+      <div class="panel">
+        <h2 class="sec-title" style="font-size:18px" data-en="Security &amp; Boundaries" data-zh="安全与边界说明">Security &amp; Boundaries</h2>
+        <p style="color:var(--fg-muted);font-size:14px" data-en="Codex runs strictly under -s workspace-write (network off unless explicitly passed --network) and never uses --dangerously-bypass-approvals-and-sandbox. Codex never commits; Claude inspects git status and verifies builds before committing." data-zh="Codex 严格运行在 -s workspace-write 沙箱（默认断网，永不绕过审批沙箱）且绝不自动提交；所有改动均由 Claude 核查 git status 并实跑验证后再提交。">Codex runs strictly under -s workspace-write (network off unless explicitly passed --network) and never uses --dangerously-bypass-approvals-and-sandbox. Codex never commits; Claude inspects git status and verifies builds before committing.</p>
+      </div>
+    </section>
+
+    <section id="cadence">
+      <h2 class="sec-title" data-en="Update Cadence" data-zh="更新节奏">Update Cadence</h2>
+      <p class="sec-desc" data-en="Generated directly from git commit history via scripts/update-changelog-chart.mjs." data-zh="由 scripts/update-changelog-chart.mjs 直接从 git 提交记录生成。">Generated directly from git commit history via scripts/update-changelog-chart.mjs.</p>
+      <div class="panel cadence-box">
+        <div class="cadence-meta"><span id="cadenceSummary">Loading cadence…</span><span id="cadenceRange"></span></div>
+        <div id="cadenceChart"></div>
+      </div>
+    </section>
+
+    <footer>
+      <span>© Levi Lei · codex-delegate · MIT License</span>
+      <span>
+        <a href="https://github.com/LeiZiKang/codex-delegate" target="_blank" rel="noopener">GitHub</a> ·
+        <a href="https://leizikang.github.io/portfolio/" target="_blank" rel="noopener">Portfolio</a> ·
+        <a href="https://levi-blog.pages.dev/" target="_blank" rel="noopener">Blog</a>
+      </span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      let lang = "en";
+      const btn = document.getElementById("langToggle");
+      function applyLang() {
+        document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+        btn.textContent = lang === "en" ? "中文" : "EN";
+        document.querySelectorAll("[data-en][data-zh]").forEach((el) => {
+          el.textContent = el.getAttribute("data-" + lang);
+        });
+      }
+      btn.addEventListener("click", () => { lang = lang === "en" ? "zh" : "en"; applyLang(); });
+
+      document.querySelectorAll("[data-copy]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const text = b.parentElement.querySelector("code").textContent;
+          try { await navigator.clipboard.writeText(text); b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy", 1500); } catch {}
+        });
+      });
+
+      fetch("./changelog-activity.json").then((r) => r.json()).then((data) => {
+        document.getElementById("cadenceSummary").textContent = data.totalCommits + " commits · " + data.activeDays + " active days";
+        document.getElementById("cadenceRange").textContent = data.startDate + " → " + data.latestDate;
+        const days = data.days || [];
+        const W = 840, H = 190, padL = 36, padR = 16, padT = 22, padB = 30;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const maxBar = Math.max(1, ...days.map((d) => d.commits));
+        const maxCum = Math.max(1, ...days.map((d) => d.cumulative));
+        const stepX = plotW / Math.max(1, days.length);
+        const barW = Math.max(8, Math.min(26, stepX * 0.56));
+        const pts = days.map((d, i) => (padL + stepX * (i + 0.5)).toFixed(1) + "," + (padT + plotH * (1 - d.cumulative / maxCum)).toFixed(1)).join(" ");
+        const bars = days.map((d, i) => {
+          const cx = padL + stepX * (i + 0.5);
+          const h = d.commits > 0 ? Math.max(6, (d.commits / maxBar) * plotH) : 2;
+          const y = padT + plotH - h;
+          const lbl = (i === 0 || i === days.length - 1 || d.commits > 0) ? '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#7c859e" font-size="10" font-family="ui-monospace,monospace">' + d.date.slice(5) + '</text>' : "";
+          const cnt = d.commits > 0 ? '<text x="' + cx.toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" fill="#eef2fa" font-size="10" font-family="ui-monospace,monospace">' + d.commits + '</text>' : "";
+          return '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="4" fill="' + (d.commits > 0 ? "var(--accent-b)" : "#1c2130") + '"><title>' + d.date + ': ' + d.commits + ' commit(s)</title></rect>' + cnt + lbl;
+        }).join("");
+        document.getElementById("cadenceChart").innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '"><polyline fill="none" stroke="var(--accent-a)" stroke-opacity="0.55" stroke-width="2" points="' + pts + '"/>' + bars + '</svg>';
+      }).catch(() => { document.getElementById("cadenceSummary").textContent = "Cadence data unavailable"; });
+
+      
+    const stepCopy = [
+      "Read-only check-setup.sh verifies codex login, non-interactive PATH, and custom CODEX_HOME shell aliases before launching anything.",
+      "Claude writes a concise brief outside the repo: hard no-go rules first, verified file paths next, exact spec, verification commands, and a ≤ 25-line report contract.",
+      "run-codex.sh launches codex exec (-s workspace-write, stdin closed, stall watchdog enabled) inside a background task so Claude gets notified on completion without polling.",
+      "Claude reads Codex's short conclusion, inspects git status for stray files, runs sandbox-blocked checks (xcodebuild / GUI / network), and commits only after passing."
+    ];
+    function showStep(idx) {
+      document.querySelectorAll("#cdSteps .step-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+      document.getElementById("cdDetail").textContent = stepCopy[idx];
+    }
+    document.querySelectorAll("#cdSteps .step-btn").forEach((b) => b.addEventListener("click", () => showStep(Number(b.dataset.step))));
+    showStep(0);
+  
+    })();
+  </script>
+</body>
+</html>
