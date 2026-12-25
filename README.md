@@ -139,4 +139,4 @@ temp dirs. Network is off unless you pass `--network`. The skill never uses
 
 ## License
 
-MIT
+MIT + No Capture (`MITNC-1.1`) — see [LICENSE](LICENSE).

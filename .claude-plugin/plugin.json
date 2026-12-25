@@ -5,6 +5,6 @@
   "author": { "name": "Levi" },
   "homepage": "https://github.com/LeiZiKang/codex-delegate",
   "repository": "https://github.com/LeiZiKang/codex-delegate",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.1",
   "keywords": ["codex", "delegation", "token-saving", "workflow", "code-review"]
 }

@@ -117,4 +117,4 @@ skill 不会使用 `--dangerously-bypass-approvals-and-sandbox`。提交前由 C
 
 ## 许可证
 
-MIT
+MIT + No Capture (`MITNC-1.1`) — see [LICENSE](LICENSE).
